@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>三国杀 OL 自动记牌器</title>
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.js"></script>
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" width="36" height="36" alt="">
+    <h1>三国杀 OL 自动记牌</h1>
+  </header>
+  <main>
+    <section class="summary" aria-label="自动记牌状态">
+      <div class="summary-head">
+        <p id="status" class="status" data-tone="muted" role="status">正在连接当前标签页</p>
+        <button type="button" id="open-deck" class="deck-button" aria-label="选择牌表">军争 · 160 张</button>
+      </div>
+      <div class="metrics" id="metrics" hidden>
+        <div class="main-metric"><strong id="remaining">0</strong><span>张未见（估计）</span></div>
+        <div class="side-metric"><strong id="seen">0</strong><span>张已见</span></div>
+      </div>
+      <p class="hint" id="hint">切到三国杀 OL 游戏页面，安装后首次使用请刷新该页面。</p>
+      <p class="hint warning" id="deck-warning" hidden></p>
+    </section>
+    <section id="records" aria-label="记牌结果" hidden>
+      <div class="tools">
+        <div class="segments" role="group" aria-label="查看方式">
+          <button type="button" data-view="remaining" aria-pressed="true">剩余牌</button>
+          <button type="button" data-view="names" aria-pressed="false">已见记录</button>
+          <button type="button" data-view="timeline" aria-pressed="false">时间线</button>
+        </div>
+        <input type="search" id="search" aria-label="搜索牌名" placeholder="搜索牌名" autocomplete="off">
+      </div>
+      <div id="results"></div>
+    </section>
+  </main>
+  <dialog id="detail" aria-labelledby="detail-title">
+    <div class="dialog-header">
+      <h2 id="detail-title"></h2>
+      <button type="button" id="close-detail" class="close" aria-label="关闭">×</button>
+    </div>
+    <div id="detail-kinds" class="chips"></div>
+    <div id="detail-faces"></div>
+  </dialog>
+  <dialog id="deck-dialog" aria-labelledby="deck-title">
+    <div class="dialog-header">
+      <h2 id="deck-title">选择牌表</h2>
+      <button type="button" id="close-deck" class="close" aria-label="关闭牌表">×</button>
+    </div>
+    <form id="deck-form">
+      <label for="deck-select">对局使用的牌表</label>
+      <select id="deck-select">
+        <option value="military">军争 · 160 张</option>
+        <option value="treasure">军争 + 木牛流马 · 161 张</option>
+        <option value="standard">标准 · 108 张</option>
+        <option value="nationalYingbian">OL 国战应变 · 108 张</option>
+        <option value="nationalStandard">国战经典参考 · 108 张</option>
+        <option value="nationalEquipment">国战势备参考 · 160 张</option>
+        <option value="custom">自定义</option>
+      </select>
+      <div id="custom" hidden>
+        <label for="deck-text">每行填写牌名、花色点数、张数</label>
+        <textarea rows="7" id="deck-text" maxlength="14000" spellcheck="false" placeholder="杀, ♠8, 2&#10;桃, ♥3, 1"></textarea>
+        <button id="fill-deck" type="button" class="deck-button">填入当前牌表</button>
+      </div>
+      <p id="deck-error" class="hint warning" role="status" hidden></p>
+      <button class="save-deck" type="submit">使用牌表</button>
+    </form>
+  </dialog>
+</body>
+</html>
