@@ -62,6 +62,21 @@ export const PRESETS = {
 export const DEFAULT_PRESET = 'military';
 export const SETTINGS_KEY = 'ol-deck-settings';
 
+const ATLAS_MODES = ['', '身份', '国战', '欢乐', '统率', '1V1', '4V4', '山河图'];
+const ATLAS_RULES = ['', '应变', '军争', '标准', '排位', '五人身份'];
+
+export function parseAtlas(record) {
+  const { mode, rule, text } = record ?? {};
+  if (!Number.isInteger(mode) || !ATLAS_MODES[mode]
+      || !Number.isInteger(rule) || !Object.hasOwn(ATLAS_RULES, rule)) {
+    throw new Error('无法识别图鉴当前的玩法或分页。');
+  }
+  const cards = parseCustom(text);
+  const total = cards.reduce((count, card) => count + card.amount, 0);
+  const title = [ATLAS_MODES[mode], ATLAS_RULES[rule]].filter(Boolean).join(' · ');
+  return { id: `atlas:${mode}-${rule}`, label: `${title} · ${total} 张`, cards };
+}
+
 export function parseCustom(text) {
   if (typeof text !== 'string' || text.length > 14000) throw new Error('牌表内容过长。');
   const cards = [];

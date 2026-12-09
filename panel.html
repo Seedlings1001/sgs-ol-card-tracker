@@ -60,6 +60,7 @@
         <option value="nationalYingbian">OL 国战应变 · 108 张</option>
         <option value="nationalStandard">国战经典参考 · 108 张</option>
         <option value="nationalEquipment">国战势备参考 · 160 张</option>
+        <optgroup id="atlas-options" label="已导入的 OL 图鉴" hidden></optgroup>
         <option value="custom">自定义</option>
       </select>
       <div id="custom" hidden>
@@ -69,6 +70,11 @@
       </div>
       <p id="deck-error" class="hint warning" role="status" hidden></p>
       <button class="save-deck" type="submit">使用牌表</button>
+      <div class="atlas-import">
+        <p class="hint">在游戏里打开「更多 → 卡牌图鉴」，选好要导入的玩法分页。</p>
+        <button id="import-atlas" type="button" class="deck-button">导入并使用图鉴牌表</button>
+        <p id="atlas-message" class="hint warning" role="status" hidden></p>
+      </div>
     </form>
   </dialog>
 </body>

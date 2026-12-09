@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "三国杀 OL 自动记牌器",
   "description": "自动读取三国杀 OL 网页版显示的牌局日志，按牌名、花色和点数估算本局未见牌。",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "minimum_chrome_version": "114",
   "permissions": ["sidePanel", "storage"],
   "background": { "service_worker": "worker.js", "type": "module" },

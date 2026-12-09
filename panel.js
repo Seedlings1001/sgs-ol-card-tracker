@@ -1,19 +1,26 @@
-import { LABELS, RANKS, SUITS, normalizeCardName } from './ledger.mjs';
-import { DEFAULT_PRESET, PRESETS, SETTINGS_KEY, estimate, formatCustom, parseCustom } from './deck.mjs';
+import { CHANNEL, LABELS, RANKS, SUITS, normalizeCardName } from './ledger.mjs';
+import { DEFAULT_PRESET, PRESETS, SETTINGS_KEY, estimate, formatCustom, parseAtlas, parseCustom } from './deck.mjs';
 
 const el = id => document.getElementById(id);
 const clock = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' });
 const number = new Intl.NumberFormat('zh-CN');
 const names = new Intl.Collator('zh-CN');
 const storage = chrome.storage.session;
-const favoriteNames = ['杀', '闪', '桃', '酒', '无懈可击', '无懈可击·国', '火杀', '雷杀', '冰杀', '玉玺'];
+const favoriteNames = ['杀', '火杀', '雷杀', '冰杀', '闪', '桃', '酒', '无懈可击', '无懈可击·国', '玉玺'];
+const atlasErrors = {
+  closed: '请先打开游戏内的「更多 → 卡牌图鉴」。',
+  'no-mode': '请选择图鉴里的玩法页，例如「国战」或「身份 → 军争」。',
+  incomplete: '当前图鉴页的牌张数据不完整，暂未导入。',
+  unavailable: '无法读取图鉴。请刷新游戏页，再打开图鉴重试。'
+};
 
 let tabId;
 let requestId = 0;
 let ledger;
 let view = 'remaining';
 let activeName;
-let settings = { preset: DEFAULT_PRESET, custom: '' };
+let settings = { preset: DEFAULT_PRESET, custom: '', atlases: [] };
+let atlasDecks = new Map();
 let deck = PRESETS[DEFAULT_PRESET];
 let tally = estimate(deck.cards);
 
@@ -86,6 +93,10 @@ function priority(name) {
   return index < 0 ? favoriteNames.length : index;
 }
 
+function displayCardName(name) {
+  return name === '杀' ? '普通杀' : name;
+}
+
 function renderRemaining(matches) {
   const fragment = document.createDocumentFragment();
   const rows = [...tally.rows.values()]
@@ -98,10 +109,10 @@ function renderRemaining(matches) {
     button.type = 'button';
     button.dataset.name = row.name;
     button.append(
-      element('strong', 'card-name', row.name),
+      element('strong', 'card-name', displayCardName(row.name)),
       element('span', 'row-count', `${number.format(remaining)} / ${number.format(row.total)}`)
     );
-    button.setAttribute('aria-label', `${row.name}，未见 ${remaining} 张，共 ${row.total} 张`);
+    button.setAttribute('aria-label', `${displayCardName(row.name)}，未见 ${remaining} 张，共 ${row.total} 张`);
     fragment.append(button);
   }
   return fragment;
@@ -117,7 +128,7 @@ function renderNames(matches) {
     button.type = 'button';
     button.dataset.name = row.name;
     button.append(
-      element('strong', 'card-name', row.name),
+      element('strong', 'card-name', displayCardName(row.name)),
       element('span', 'row-faces', number.format(Object.keys(row.faces).length) + ' 种花色点数组合'),
       element('span', 'row-count', number.format(row.count) + ' 次')
     );
@@ -137,7 +148,7 @@ function renderTimeline(matches) {
     for (const card of event.cards) {
       if (!matches(card.name)) continue;
       const chip = element('span', 'played-card');
-      chip.append(element('span', '', card.name), faceChip(card.suit + card.rank, 1));
+      chip.append(element('span', '', displayCardName(card.name)), faceChip(card.suit + card.rank, 1));
       cards.append(chip);
     }
     item.append(heading, cards);
@@ -150,7 +161,9 @@ function renderResults() {
   if (!ledger) return;
   const query = el('search').value.trim().normalize('NFKC').toLowerCase();
   const canonical = normalizeCardName(query);
-  const matches = name => canonical === query ? name.toLowerCase().includes(query) : name === canonical;
+  const matches = name => canonical === query
+    ? displayCardName(name).toLowerCase().includes(query)
+    : name === canonical;
   const focused = document.activeElement?.dataset.name;
   const results = view === 'remaining' ? renderRemaining(matches)
     : view === 'names' ? renderNames(matches) : renderTimeline(matches);
@@ -178,8 +191,8 @@ function renderDetails() {
     return false;
   }
   el('detail-title').textContent = remainingView
-    ? `${card.name} · 未见 ${card.total - card.seen} 张`
-    : card.name + ' · ' + number.format(card.count) + ' 次';
+    ? `${displayCardName(card.name)} · 未见 ${card.total - card.seen} 张`
+    : displayCardName(card.name) + ' · ' + number.format(card.count) + ' 次';
   const kinds = remainingView
     ? [element('span', 'kind', `已见 ${card.seen} / ${card.total} 张`)]
     : Object.entries(LABELS).filter(([kind]) => card.kinds[kind])
@@ -200,21 +213,34 @@ function renderDetails() {
 }
 
 function useSettings(record) {
-  const preset = record?.preset;
+  const atlases = [];
+  atlasDecks = new Map();
+  for (const atlas of Array.isArray(record?.atlases) ? record.atlases : []) {
+    try {
+      const parsed = parseAtlas(atlas);
+      if (atlasDecks.has(parsed.id)) continue;
+      atlasDecks.set(parsed.id, parsed);
+      atlases.push(atlas);
+    } catch {
+      // Skip an older or invalid saved atlas entry.
+    }
+  }
+
+  let preset = record?.preset;
+  let custom = typeof record?.custom === 'string' ? record.custom : '';
   if (preset === 'custom') {
     try {
-      const cards = parseCustom(record.custom);
-      deck = { cards };
-      settings = record;
+      deck = { cards: parseCustom(custom) };
     } catch {
       deck = PRESETS[DEFAULT_PRESET];
-      settings = { preset: DEFAULT_PRESET, custom: '' };
+      preset = DEFAULT_PRESET;
+      custom = '';
     }
   } else {
-    const selected = Object.hasOwn(PRESETS, preset) ? preset : DEFAULT_PRESET;
-    deck = PRESETS[selected];
-    settings = { preset: selected, custom: record?.custom ?? '' };
+    if (!Object.hasOwn(PRESETS, preset) && !atlasDecks.has(preset)) preset = DEFAULT_PRESET;
+    deck = atlasDecks.get(preset) ?? PRESETS[preset];
   }
+  settings = { preset, custom, atlases };
   render();
 }
 
@@ -257,10 +283,18 @@ el('close-detail').addEventListener('click', () => el('detail').close());
 el('detail').addEventListener('close', () => findButton(activeName)?.focus({ preventScroll: true }));
 
 el('open-deck').addEventListener('click', () => {
+  const imported = [...atlasDecks.values()].map(atlas => {
+    const option = element('option', '', atlas.label);
+    option.value = atlas.id;
+    return option;
+  });
+  el('atlas-options').replaceChildren(...imported);
+  el('atlas-options').hidden = !imported.length;
   el('deck-select').value = settings.preset;
   el('deck-text').value = settings.custom;
   el('custom').hidden = settings.preset !== 'custom';
   el('deck-error').hidden = true;
+  el('atlas-message').hidden = true;
   el('deck-dialog').showModal();
 });
 el('close-deck').addEventListener('click', () => el('deck-dialog').close());
@@ -272,19 +306,50 @@ el('fill-deck').addEventListener('click', () => {
   el('deck-text').value = formatCustom(deck.cards);
   el('deck-text').focus();
 });
+
+async function saveDeck(record) {
+  await chrome.storage.local.set({ [SETTINGS_KEY]: record });
+  useSettings(record);
+  el('deck-dialog').close();
+}
+
 el('deck-form').addEventListener('submit', async event => {
   event.preventDefault();
   const preset = el('deck-select').value;
   const custom = preset === 'custom' ? el('deck-text').value : settings.custom;
   try {
     if (preset === 'custom') parseCustom(custom);
-    const record = { preset, custom };
-    await chrome.storage.local.set({ [SETTINGS_KEY]: record });
-    useSettings(record);
-    el('deck-dialog').close();
+    await saveDeck({ ...settings, preset, custom });
   } catch (error) {
     el('deck-error').textContent = error.message;
     el('deck-error').hidden = false;
+  }
+});
+
+el('import-atlas').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  const message = el('atlas-message');
+  const gameTab = tabId;
+  button.disabled = true;
+  message.hidden = true;
+  try {
+    const result = gameTab === undefined ? undefined
+      : await chrome.tabs.sendMessage(gameTab, { channel: CHANNEL, type: 'read-atlas' }).catch(() => undefined);
+    if (!el('deck-dialog').open) return;
+    if (gameTab !== tabId) throw new Error('游戏标签页已切换，请重新导入。');
+    if (!result) throw new Error(atlasErrors.unavailable);
+    if (result.error) throw new Error(atlasErrors[result.error] ?? atlasErrors.incomplete);
+
+    const { mode, rule, text } = result;
+    const atlas = { mode, rule, text };
+    const preset = parseAtlas(atlas).id;
+    const atlases = settings.atlases.filter(item => item.mode !== mode || item.rule !== rule);
+    await saveDeck({ ...settings, preset, atlases: [...atlases, atlas] });
+  } catch (error) {
+    message.textContent = error.message;
+    message.hidden = false;
+  } finally {
+    button.disabled = false;
   }
 });
 

@@ -140,6 +140,8 @@ dialog h2 { font: 800 20px/1.2 var(--display); overflow-wrap: anywhere; }
 #deck-form select, #deck-form textarea { width: 100%; padding: 5px; border: 1px solid var(--line); border-radius: 5px; background: var(--base); color: var(--text); font: inherit; }
 #deck-form textarea { resize: vertical; }
 .save-deck { display: block; margin: 12px 0 0 auto; padding: 4px 8px; min-height: 30px; border: 0; border-radius: 5px; color: var(--base); background: var(--gold); font-weight: 700; }
+.atlas-import { margin-top: 14px; padding-top: 9px; border-top: 1px solid var(--line); }
+.atlas-import .deck-button { margin-top: 5px; }
 
 @media (max-width: 290px) {
   .tools { flex-wrap: wrap; }

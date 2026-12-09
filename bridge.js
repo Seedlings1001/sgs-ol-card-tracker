@@ -13,6 +13,29 @@
   }
 
   deliver([{ type: 'connected' }]);
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (sender.id !== chrome.runtime.id || message?.channel !== channel || message.type !== 'read-atlas') return;
+    const id = crypto.randomUUID();
+    const timeout = setTimeout(() => finish({ error: 'unavailable' }), 2000);
+
+    function finish(result) {
+      clearTimeout(timeout);
+      window.removeEventListener('message', receive);
+      respond(result);
+    }
+
+    function receive(event) {
+      if (event.source !== window || event.origin !== location.origin) return;
+      const reply = event.data;
+      if (reply?.channel === channel && reply.type === 'atlas-result' && reply.id === id) {
+        finish(reply.result);
+      }
+    }
+    window.addEventListener('message', receive);
+    window.postMessage({ channel, type: 'read-atlas', id }, location.origin);
+    return true;
+  });
+
   window.addEventListener('message', event => {
     if (event.source !== window || event.origin !== location.origin) return;
     const message = event.data;
